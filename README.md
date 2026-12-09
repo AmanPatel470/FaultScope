@@ -1102,6 +1102,42 @@ Current development phase.
 - [ ] Predicted versus observed blast radius evaluation.
 - [ ] Final regression testing.
 
+### Integrated Live Chaos Experiments
+
+FaultScope includes a reproducible multi-stage chaos experiment runner that executes normal, fault and recovery workloads through the API Gateway.
+
+Implemented capabilities:
+
+- Deterministic seeded workload generation.
+- Bounded workload concurrency and request timeouts.
+- Authenticated, loopback-only fault management.
+- Controlled HTTP 500, latency and timeout injection.
+- Automatic fault expiration and verified cleanup.
+- Live Prometheus telemetry collection.
+- Service-level Isolation Forest anomaly observations.
+- Persistent experiment metadata and labeled request outcomes.
+- Recovery measurements following fault removal.
+
+#### Live Experiment Results
+
+| Metric | 500 ms latency fault | 3000 ms timeout fault |
+| --- | ---: | ---: |
+| Fault-stage planned requests | 120 | 120 |
+| Successful responses | 120 | 7 |
+| HTTP 504 responses | 0 | 87 |
+| Mean response latency | 423.36 ms | 4584.11 ms |
+| P95 response latency | 521.70 ms | 5013.83 ms |
+| Recovery-stage success rate | 100% | 100% |
+| Fault cleanup verified | Yes | Yes |
+
+Both integrated experiments used the same seeded workload and collectively recorded 720 planned request outcomes, 150 live anomaly observations and 16 successful Prometheus range queries.
+
+The experiments demonstrated latency propagation, downstream timeout failures, concurrency saturation and recovery after controlled fault removal.
+
+These are live experimental observations, not formal statistical validation of anomaly detection or blast radius prediction accuracy.
+
+See the [Integrated Chaos Experiment Report](docs/experiments/phase-5-integrated-chaos-experiments.md) for methodology, service-level results and limitations.
+
 ### Phase 6 — React Monitoring Dashboard
 
 - [ ] Interactive service dependency visualization.
