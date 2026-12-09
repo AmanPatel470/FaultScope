@@ -1138,6 +1138,47 @@ These are live experimental observations, not formal statistical validation of a
 
 See the [Integrated Chaos Experiment Report](docs/experiments/phase-5-integrated-chaos-experiments.md) for methodology, service-level results and limitations.
 
+### Controlled Process Crash and Automatic Recovery
+
+FaultScope supports controlled local Payment Service process termination, bounded downtime, automatic restart, health verification, and recovery workload validation.
+
+The crash experiment uses deterministic seeded gateway traffic and collects process lifecycle events, individual request outcomes, Prometheus telemetry, anomaly observations, and service logs.
+
+#### Live experiment results
+
+| Metric | Result |
+| --- | --- |
+| Recorded workload outcomes | 360/360 |
+| Normal success rate | 100% |
+| Crash-stage success rate | 0% |
+| Recovery success rate | 100% |
+| Intentional downtime | 75.012 seconds |
+| Actual downtime | 78.980 seconds |
+| Automatic restart duration | 3.967 seconds |
+| Restart attempts | 1 |
+| Live anomaly observations | 84 |
+| Successful Prometheus queries | 8 |
+
+The experiment demonstrated automatic process recovery and restoration of business operations. Complete service unavailability can produce missing anomaly features, requiring availability monitoring alongside Isolation Forest.
+
+#### Run a dry run
+
+```powershell
+node .\chaos-simulator\experiments\run-crash-experiment.js --dry-run
+```
+
+#### Run a controlled crash experiment
+
+Windows local development only. Stop the existing Payment Service before executing the experiment. Keep the remaining infrastructure running.
+
+```powershell
+node .\chaos-simulator\experiments\run-crash-experiment.js --confirm-crash --confirm-inventory
+```
+
+Restore the regular Payment Service after experiment cleanup.
+
+See [Controlled Process Crash and Recovery](docs/experiments/phase-5-process-crash.md) for experimental results, methodology, and limitations.
+
 ### Phase 6 — React Monitoring Dashboard
 
 - [ ] Interactive service dependency visualization.
