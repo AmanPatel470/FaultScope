@@ -1,4 +1,3 @@
-
 # Node.js
 node_modules/
 .env
@@ -33,3 +32,5 @@ anomaly-engine/data/*
 !anomaly-engine/data/.gitkeep
 anomaly-engine/models/*
 !anomaly-engine/models/.gitkeep
+# Chaos engineering: generated experiment evidence
+chaos-simulator/results/

@@ -24,7 +24,22 @@ function createApp({ config = defaultConfig } = {}) {
   app.disable('x-powered-by');
   app.use(metricsMiddleware);
   app.use(requestLogger);
-  app.use(express.json({ limit: '10kb' }));
+
+// Internal chaos endpoints must never be exposed
+// through the public API gateway.
+app.use(
+  ['/internal/chaos', '/api/internal/chaos'],
+  (req, res) => {
+    return res.status(404).json({
+      error: {
+        code: 'NOT_FOUND',
+        message: 'Not found',
+      },
+    });
+  }
+);
+
+app.use(express.json({ limit: '10kb' }));
 
   app.use(createHealthRouter({ client, config }));
   app.use('/api', createApiRouter({ client, config, authenticate }));

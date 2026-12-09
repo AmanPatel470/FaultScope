@@ -230,3 +230,147 @@ test('latency histogram uses the custom second-based buckets', async () => {
     /http_server_request_duration_seconds_bucket\{[^}]*le="0\.025"/
   );
 });
+
+
+test('chaos management traffic is excluded from application metrics', async () => {
+  const { createApp } = require('../src/app');
+
+  const TOKEN = 'telemetry-test-only-token-123456789';
+
+  const app = createApp({
+    config: {
+      serviceName: 'payment-service',
+      nodeEnv: 'development',
+      declineAboveCents: 500000,
+      chaosEnabled: true,
+      chaosToken: TOKEN,
+    },
+  });
+
+  const server = await new Promise((resolve, reject) => {
+    const instance = app.listen(0, '127.0.0.1', () => {
+      resolve(instance);
+    });
+
+    instance.once('error', reject);
+  });
+
+  const base = `http://127.0.0.1:${server.address().port}`;
+
+  async function request(path, method = 'GET', body, authenticated = true) {
+    const headers = {
+      'content-type': 'application/json',
+    };
+
+    if (authenticated) {
+      headers['x-chaos-token'] = TOKEN;
+    }
+
+    const response = await fetch(`${base}${path}`, {
+      method,
+      headers,
+      body: body === undefined
+        ? undefined
+        : JSON.stringify(body),
+      signal: AbortSignal.timeout(5000),
+    });
+
+    await response.text();
+
+    return response.status;
+  }
+
+  try {
+    const before = metricValue(await scrape(), COUNT);
+
+    assert.equal(
+      await request('/internal/chaos/status'),
+      200
+    );
+
+    assert.equal(
+      await request(
+        '/internal/chaos/status',
+        'GET',
+        undefined,
+        false
+      ),
+      401
+    );
+
+    assert.equal(
+      await request('/internal/chaos/activate', 'POST', {
+        type: 'http_500',
+        durationMs: 10000,
+      }),
+      201
+    );
+
+    assert.equal(
+      await request('/internal/chaos/clear', 'DELETE'),
+      200
+    );
+
+    const afterManagement = metricValue(
+      await scrape(),
+      COUNT
+    );
+
+    assert.equal(
+      afterManagement - before,
+      0,
+      'Management requests must not increment application HTTP metrics'
+    );
+
+    const paymentLabels = {
+      http_request_method: 'POST',
+      http_route: '/payments',
+      http_response_status_code: '201',
+    };
+
+    const beforePayment = metricValue(
+      await scrape(),
+      COUNT,
+      paymentLabels
+    );
+
+    assert.equal(
+      await request('/payments', 'POST', {
+        orderId: 'telemetry-isolation-test',
+        amountCents: 1999,
+        currency: 'USD',
+      }, false),
+      201
+    );
+
+    await eventually(async () => {
+      const text = await scrape();
+
+      assert.equal(
+        metricValue(text, COUNT, paymentLabels) - beforePayment,
+        1
+      );
+
+      assert.equal(
+        metricValue(text, COUNT) - before,
+        1
+      );
+
+      assert.ok(
+        !text.includes('http_route="/internal/chaos/'),
+        'Chaos management routes must not appear in metric labels'
+      );
+    });
+
+  } finally {
+    try {
+      await request('/internal/chaos/clear', 'DELETE');
+    } finally {
+      server.closeAllConnections();
+
+      await new Promise(resolve => {
+        server.close(resolve);
+      });
+    }
+  }
+});
