@@ -6,6 +6,9 @@ const LOCAL_HOSTS = new Set([
     '[::1]'
 ]);
 
+const TOKEN_REFRESH_BUFFER_MS = 30000;
+const LOGIN_TIMEOUT_MS = 5000;
+
 function validateGatewayUrl(value) {
     const url = new URL(value);
 
@@ -46,6 +49,64 @@ async function readJson(response) {
     }
 }
 
+function getTokenExpiry(token) {
+    try {
+        const payload = JSON.parse(
+            Buffer.from(
+                token.split('.')[1],
+                'base64url'
+            ).toString('utf8')
+        );
+
+        return Number.isFinite(payload.exp)
+            ? payload.exp * 1000
+            : Infinity;
+    } catch {
+        return Infinity;
+    }
+}
+
+function waitForRefresh(promise, signal) {
+    if (!signal) {
+        return promise;
+    }
+
+    if (signal.aborted) {
+        return Promise.reject(signal.reason);
+    }
+
+    return new Promise((resolve, reject) => {
+        const onAbort = () => {
+            reject(signal.reason);
+        };
+
+        signal.addEventListener(
+            'abort',
+            onAbort,
+            { once: true }
+        );
+
+        promise.then(
+            (result) => {
+                signal.removeEventListener(
+                    'abort',
+                    onAbort
+                );
+
+                resolve(result);
+            },
+            (error) => {
+                signal.removeEventListener(
+                    'abort',
+                    onAbort
+                );
+
+                reject(error);
+            }
+        );
+    });
+}
+
 function createGatewayClient({
     gateway = 'http://127.0.0.1:3000',
     fetchImpl = globalThis.fetch
@@ -53,18 +114,21 @@ function createGatewayClient({
     const baseUrl = validateGatewayUrl(gateway);
 
     if (typeof fetchImpl !== 'function') {
-        throw new TypeError('A fetch implementation is required');
+        throw new TypeError(
+            'A fetch implementation is required'
+        );
     }
 
     let token = null;
+    let tokenExpiresAt = Infinity;
+    let credentials = null;
+    let refreshPromise = null;
 
-    async function login({
-        username = 'alice',
-        password = 'alice-pass',
-        signal = AbortSignal.timeout(5000)
-    } = {}) {
-        token = null;
-
+    async function authenticate({
+        username,
+        password,
+        signal
+    }) {
         const response = await fetchImpl(
             `${baseUrl}/api/auth/login`,
             {
@@ -98,12 +162,94 @@ function createGatewayClient({
             );
         }
 
+        const expiresAt = getTokenExpiry(data.token);
+
+        if (expiresAt <= Date.now()) {
+            throw new Error(
+                'Gateway returned an expired token'
+            );
+        }
+
         token = data.token;
+        tokenExpiresAt = expiresAt;
 
         return {
             authenticated: true,
             statusCode: response.status
         };
+    }
+
+    async function login({
+        username = 'alice',
+        password = 'alice-pass',
+        signal = AbortSignal.timeout(LOGIN_TIMEOUT_MS)
+    } = {}) {
+        if (refreshPromise) {
+            await waitForRefresh(
+                refreshPromise,
+                signal
+            );
+        }
+
+        token = null;
+        tokenExpiresAt = Infinity;
+        credentials = null;
+
+        const result = await authenticate({
+            username,
+            password,
+            signal
+        });
+
+        credentials = {
+            username,
+            password
+        };
+
+        return result;
+    }
+
+    async function ensureAuthenticated(signal) {
+        if (signal?.aborted) {
+            throw signal.reason;
+        }
+
+        if (!token || !credentials) {
+            throw new Error(
+                'Gateway client is not authenticated'
+            );
+        }
+
+        // Continue using the current token if it
+        // has sufficient remaining lifetime.
+        if (
+            Date.now() <
+            tokenExpiresAt - TOKEN_REFRESH_BUFFER_MS
+        ) {
+            return;
+        }
+
+        // Share a single renewal operation across
+        // concurrent workload requests.
+        if (!refreshPromise) {
+            refreshPromise = authenticate({
+                ...credentials,
+                signal: AbortSignal.timeout(
+                    LOGIN_TIMEOUT_MS
+                )
+            }).finally(() => {
+                refreshPromise = null;
+            });
+        }
+
+        await waitForRefresh(
+            refreshPromise,
+            signal
+        );
+
+        if (signal?.aborted) {
+            throw signal.reason;
+        }
     }
 
     async function executeRequest(
@@ -179,12 +325,10 @@ function createGatewayClient({
                 );
         }
 
+        // Renew authentication before protected
+        // requests when the JWT is close to expiry.
         if (request.operation !== 'health_check') {
-            if (!token) {
-                throw new Error(
-                    'Gateway client is not authenticated'
-                );
-            }
+            await ensureAuthenticated(signal);
 
             headers.authorization =
                 `Bearer ${token}`;
@@ -211,7 +355,7 @@ function createGatewayClient({
         const data = await readJson(response);
 
         // Store only fields needed for experiment evidence.
-        // Do not persist authentication tokens or full responses.
+        // Never persist credentials or authentication tokens.
         const evidence = {};
 
         if (typeof data?.orderId === 'string') {
