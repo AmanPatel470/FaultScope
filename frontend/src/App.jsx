@@ -7,6 +7,7 @@ import {
 import DashboardLayout from './components/layout/DashboardLayout'
 import Overview from './pages/Overview'
 import Placeholder from './pages/Placeholder'
+import Services from './pages/Services'
 
 const queryClient = new QueryClient({
   defaultOptions: {
@@ -19,11 +20,6 @@ const queryClient = new QueryClient({
 })
 
 const pages = [
-  {
-    path: 'services',
-    title: 'Services',
-    description: 'Monitor individual microservice health and availability.',
-  },
   {
     path: 'topology',
     title: 'Service topology',
@@ -63,6 +59,7 @@ export default function App() {
         <Routes>
           <Route element={<DashboardLayout />}>
             <Route index element={<Overview />} />
+            <Route path="services" element={<Services />} />
 
             {pages.map(({ path, title, description }) => (
               <Route

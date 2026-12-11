@@ -6,24 +6,59 @@ import {
   Network,
   ArrowUpRight,
   Radio,
-  Server,
+  CircleAlert,
 } from 'lucide-react'
 
 import { Link } from 'react-router-dom'
-import MetricCard from '../components/dashboard/MetricCard'
 
-const services = [
-  { name: 'API Gateway', port: 3000, role: 'Entry point' },
-  { name: 'Auth Service', port: 3001, role: 'Authentication' },
-  { name: 'Order Service', port: 3002, role: 'Orchestration' },
-  { name: 'Payment Service', port: 3003, role: 'Transactions' },
-  { name: 'Inventory Service', port: 3004, role: 'Stock management' },
-  { name: 'Notification Service', port: 3005, role: 'Notifications' },
-]
+import MetricCard from '../components/dashboard/MetricCard'
+import ServiceTable from '../components/dashboard/ServiceTable'
+import useServiceHealth from '../hooks/useServiceHealth'
+import { SERVICES } from '../constants/services'
 
 export default function Overview() {
+  const {
+    data,
+    isPending,
+    isError,
+    dataUpdatedAt,
+  } = useServiceHealth()
+
+  const services =
+    data?.services ??
+    SERVICES.map((service) => ({
+      ...service,
+      status: 'unknown',
+      latencyMs: null,
+    }))
+
+  const stale = isError && Boolean(data)
+  const current = Boolean(data) && !isError
+
+  const connectionLabel = isPending
+    ? 'Connecting'
+    : isError
+      ? 'Disconnected'
+      : data?.partial
+        ? 'Partial connection'
+        : data?.unhealthy > 0
+          ? 'Degraded infrastructure'
+          : data?.unknown > 0
+            ? 'Health partially verified'
+            : 'All systems operational'
+
+  const connectionColor = isPending
+    ? 'text-muted'
+    : isError
+      ? 'text-critical'
+      : data?.partial || data?.unhealthy > 0 || data?.unknown > 0
+        ? 'text-warning'
+        : 'text-healthy'
+
   return (
     <div className="space-y-6">
+
+      {/* Page heading */}
       <section className="flex flex-wrap items-end justify-between gap-4">
         <div>
           <p className="mb-2 font-mono text-[10px] uppercase tracking-[0.18em] text-brand">
@@ -38,19 +73,54 @@ export default function Overview() {
           </p>
         </div>
 
-        <div className="flex items-center gap-2 rounded-md border border-outline px-3 py-2">
-          <Radio size={14} className="text-muted" />
-          <span className="text-[11px] text-secondary">
-            Awaiting connection
+        <div
+          role="status"
+          className="flex items-center gap-2 rounded-md border border-outline bg-surface px-3 py-2"
+        >
+          <Radio size={14} className={connectionColor} />
+
+          <span className={`text-[11px] ${connectionColor}`}>
+            {connectionLabel}
           </span>
         </div>
       </section>
 
+      {/* Connection warning */}
+      {isError && (
+        <div
+          role="alert"
+          className="flex items-center gap-3 rounded-panel border border-warning/25 bg-warning/5 p-4 text-[12px] text-warning"
+        >
+          <CircleAlert size={17} className="shrink-0" />
+
+          Gateway connection unavailable.
+          {stale
+            ? ' Showing last known service observations.'
+            : ' Service health cannot be verified.'}
+        </div>
+      )}
+
+      {/* Partial response warning */}
+      {current && data.partial && (
+        <div
+          role="status"
+          className="rounded-panel border border-warning/25 bg-warning/5 p-4 text-[12px] text-warning"
+        >
+          Some service health information could not be retrieved.
+        </div>
+      )}
+
+      {/* Metrics */}
       <section className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-4">
+
         <MetricCard
-          label="Configured services"
-          value="06"
-          description="Microservice architecture"
+          label="Operational services"
+          value={current ? `${data.healthy}/${data.total}` : '—'}
+          description={
+            current
+              ? `${data.unhealthy} unavailable · ${data.unknown} unknown`
+              : `${SERVICES.length} configured services`
+          }
           icon={Layers3}
         />
 
@@ -78,11 +148,16 @@ export default function Overview() {
         />
       </section>
 
+      {/* Monitoring panels */}
       <section className="grid gap-4 xl:grid-cols-[1.5fr_1fr]">
+
         <article className="panel overflow-hidden">
           <div className="flex items-center justify-between border-b border-outline p-5">
             <div>
-              <h2 className="section-title">Request throughput</h2>
+              <h2 className="section-title">
+                Request throughput
+              </h2>
+
               <p className="mt-1 text-[11px] text-muted">
                 Service request activity
               </p>
@@ -115,7 +190,10 @@ export default function Overview() {
         <article className="panel overflow-hidden">
           <div className="flex items-center justify-between border-b border-outline p-5">
             <div>
-              <h2 className="section-title">Service topology</h2>
+              <h2 className="section-title">
+                Service topology
+              </h2>
+
               <p className="mt-1 text-[11px] text-muted">
                 Dependency intelligence
               </p>
@@ -149,13 +227,16 @@ export default function Overview() {
         </article>
       </section>
 
+      {/* Live service registry */}
       <section className="panel overflow-hidden">
         <div className="flex items-center justify-between border-b border-outline p-5">
           <div>
-            <h2 className="section-title">Service registry</h2>
+            <h2 className="section-title">
+              Service registry
+            </h2>
 
             <p className="mt-1 text-[11px] text-muted">
-              Configured infrastructure services
+              Automatic health checks every five seconds
             </p>
           </div>
 
@@ -168,56 +249,32 @@ export default function Overview() {
           </Link>
         </div>
 
-        <div className="overflow-x-auto">
-          <table className="w-full min-w-[560px] text-left">
-            <thead className="bg-sidebar text-[11px] text-muted">
-              <tr>
-                <th className="px-5 py-3 font-medium">Service</th>
-                <th className="px-5 py-3 font-medium">Role</th>
-                <th className="px-5 py-3 font-medium">Port</th>
-                <th className="px-5 py-3 font-medium">Status</th>
-              </tr>
-            </thead>
+        <ServiceTable
+          services={services}
+          stale={stale}
+        />
 
-            <tbody>
-              {services.map((service) => (
-                <tr
-                  key={service.port}
-                  className="border-t border-outline transition-colors hover:bg-elevated/50"
-                >
-                  <td className="px-5 py-4">
-                    <div className="flex items-center gap-3">
-                      <Server size={16} className="text-muted" />
-                      <span className="text-[13px] font-medium">
-                        {service.name}
-                      </span>
-                    </div>
-                  </td>
+        <div className="flex flex-wrap justify-between gap-2 border-t border-outline px-5 py-3 font-mono text-[10px] text-muted">
+          <span>{SERVICES.length} configured services</span>
 
-                  <td className="px-5 py-4 text-[12px] text-secondary">
-                    {service.role}
-                  </td>
-
-                  <td className="px-5 py-4 font-mono text-[12px] text-secondary">
-                    :{service.port}
-                  </td>
-
-                  <td className="px-5 py-4">
-                    <span className="inline-flex items-center gap-2 text-[11px] text-muted">
-                      <span className="h-1.5 w-1.5 rounded-full bg-muted" />
-                      Unknown
-                    </span>
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
+          <span>
+            Last successful fetch:{' '}
+            {dataUpdatedAt
+              ? new Date(dataUpdatedAt).toLocaleTimeString()
+              : '—'}
+          </span>
         </div>
       </section>
 
+      {/* Footer */}
       <footer className="flex flex-wrap justify-between gap-2 border-t border-outline pt-4 font-mono text-[10px] text-muted">
-        <span>FAULTSCOPE — INFRASTRUCTURE INTELLIGENCE</span>
-        <span>LOCAL WORKSPACE</span>
+        <span>
+          FAULTSCOPE — INFRASTRUCTURE INTELLIGENCE
+        </span>
+
+        <span className={connectionColor}>
+          {connectionLabel.toUpperCase()}
+        </span>
       </footer>
     </div>
   )
