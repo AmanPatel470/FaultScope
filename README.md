@@ -359,7 +359,7 @@ The engine estimates potential dependency-based impact rather than assuming ever
 - Potentially affected service identification.
 - Blast radius estimation through a dedicated API.
 
-The predicted blast radius will be compared against observed service impact during controlled live experiments in a later development phase.
+Predicted blast radius was compared against observed service impact during three controlled Payment Service experiments involving latency, timeout and process crashes.
 
 ## Anomaly Detection Engine
 
@@ -443,10 +443,10 @@ The objective is to study system reliability using bounded, observable and repro
 | Fault | Description | Status |
 | --- | --- | --- |
 | HTTP 500 | Return controlled internal server errors | Live validated |
-| Latency | Introduce artificial request processing delays | Implemented |
-| Timeout | Delay processing beyond dependency timeout limits | Implemented |
-| Service crash | Controlled local service termination | Planned |
-| Service recovery | Restart and measure restored availability | Planned |
+| Latency | Introduce artificial request processing delays | Live validated |
+| Timeout | Delay processing beyond dependency timeout limits | Live validated |
+| Service crash | Controlled local service termination | Live validated |
+| Service recovery | Restart and measure restored availability | Live validated |
 
 The current fault injection implementation targets Payment Service operations.
 
@@ -501,6 +501,8 @@ The workload system supports:
 - Cancellation support.
 - Complete request outcome accounting.
 - Persistent experiment evidence.
+- Proactive JWT renewal during extended workloads.
+- Shared token renewal for concurrent requests.
 
 The workload generator sends authenticated requests through the real API Gateway.
 
@@ -637,15 +639,98 @@ Latency measurements include all received HTTP responses.
 
 The differences are descriptive observations and should not be interpreted as performance improvements caused by a code optimization.
 
+### Live Blast Radius Validation
+
+Three controlled Payment Service experiments compared
+predicted dependency impact against observed telemetry.
+
+| Experiment | Predicted affected services | Observed affected services |
+| --- | --- | --- |
+| Latency | Gateway, Order | Gateway, Order |
+| Timeout | Gateway, Order | Gateway, Order |
+| Process crash | Gateway, Order | Gateway, Order |
+
+Across the three experiments:
+
+- True positives: 6.
+- True negatives: 9.
+- False positives: 0.
+- False negatives: 0.
+- Precision, recall and F1-score: 100% on the evaluated cases.
+
+The directly targeted Payment Service is excluded from
+these propagation comparisons.
+
+These results are limited to one fault target, three
+experiments and retrospectively selected impact criteria.
+They do not establish general blast radius prediction accuracy.
+
+See the [Live Blast Radius Evaluation](docs/experiments/phase-5-blast-radius-evaluation.md).
+
+### Extended Live Anomaly Evaluation
+
+A 90-minute seeded workload generated 10,800 recorded
+request outcomes through the real API Gateway.
+
+| Metric | Result |
+| --- | ---: |
+| Recorded outcomes | 10800 |
+| Dispatched requests | 10740 |
+| Successful responses | 7563 |
+| HTTP 401 responses | 3177 |
+| Skipped requests | 60 |
+
+The experiment exposed JWT expiration after approximately
+60 minutes. The workload client was subsequently updated
+with proactive token renewal and concurrency protection.
+
+#### Normal Telemetry
+
+The pre-expiration period contained 714 eligible normal
+windows under the deployment-compatible policy.
+
+| Metric | Isolation Forest |
+| --- | ---: |
+| Scored windows | 714 |
+| False positives | 595 |
+| True negatives | 119 |
+| False-positive rate | 83.33% |
+
+The observed false-positive rate demonstrates poor
+synthetic-to-live transfer under this workload.
+
+#### Authentication Disruption
+
+| Metric | Isolation Forest | Rolling baseline |
+| --- | ---: | ---: |
+| Matched positive windows | 236 | 236 |
+| True positives | 177 | 234 |
+| False negatives | 59 | 2 |
+| Recall | 75.00% | 99.15% |
+| Impacted services detected | 3/4 | 4/4 |
+
+The rolling baseline detected downstream inventory traffic
+loss that Isolation Forest missed.
+
+This was an unplanned authentication disruption, not a
+controlled payment fault. Labels represent traffic
+disruption rather than independently verified failures.
+
+The comparison contains only matched positive windows.
+It cannot establish overall precision or false-positive
+performance. No live retraining was performed.
+
+See the [Extended Live Anomaly Evaluation](docs/experiments/phase-5-live-anomaly-evaluation.md).
+
 ### Validation Summary
 
 | Validation area | Result |
 | --- | --- |
-| Chaos simulator automated tests | 106/106 passed |
-| Cumulative distinct tests verified | 516 |
+| Chaos simulator automated tests | 285/285 passed |
+| Cumulative distinct tests verified | 810 |
 | Live direct-payment request records | 355 |
 | Live seeded workload request records | 240 |
-| Combined live request outcome records | 595 |
+| Combined initial HTTP 500 and seeded workload records | 595 |
 | Deterministic workload hash verification | Passed |
 | Persisted workload file equality | Passed |
 | Controlled HTTP 500 cleanup | Verified |
@@ -987,17 +1072,20 @@ $testFiles = Get-ChildItem .\chaos-simulator\test\ -Filter "*.test.js" -File
 node --test $testFiles.FullName
 ```
 
-Current verified chaos simulator results:
+### Latest Regression Results
 
 | Test suite | Passed |
 | --- | ---: |
-| Fault controller | 15 |
-| Fault middleware | 16 |
-| Fault control handler | 15 |
-| Seeded workload planner | 23 |
-| Workload executor | 19 |
-| Gateway HTTP client | 18 |
-| Total | 106 |
+| Microservices | 125 |
+| Backend control plane | 36 |
+| Chaos simulator | 285 |
+| Anomaly engine | 230 |
+| Blast radius engine | 103 |
+| End-to-end tests | 31 |
+| **Total** | **810** |
+
+All listed tests passed across separate regression runs.
+This is not a single unified test execution.
 
 ### Anomaly Engine Tests
 
@@ -1083,7 +1171,7 @@ npm run test:e2e:phase4
 
 ### Phase 5 — Chaos Engineering Simulator
 
-Current development phase.
+Implementation complete, with exploratory live validation and documented research limitations.
 
 - [x] Chaos engineering architecture.
 - [x] Controlled fault injection infrastructure.
@@ -1094,13 +1182,14 @@ Current development phase.
 - [x] Bounded workload execution.
 - [x] Persistent experiment evidence.
 - [x] Live workload reproducibility validation.
-- [ ] Live latency injection experiments.
-- [ ] Live timeout injection experiments.
-- [ ] Controlled service crash and recovery.
-- [ ] Automated multi-stage experiment orchestration.
-- [ ] Live anomaly detection benchmark.
-- [ ] Predicted versus observed blast radius evaluation.
-- [ ] Final regression testing.
+- [x] Live latency injection experiments.
+- [x] Live timeout injection experiments.
+- [x] Controlled service crash and recovery.
+- [x] Automated multi-stage experiment orchestration.
+- [x] Exploratory live anomaly detector evaluation.
+- [ ] Independent live-trained and calibrated benchmark.
+- [x] Predicted versus observed blast radius evaluation.
+- [x] Phase 5 regression testing.
 
 ### Integrated Live Chaos Experiments
 
@@ -1211,11 +1300,18 @@ Current limitations include:
 - Synthetic anomaly detection results do not establish live or production accuracy.
 - Live observations indicate a potential distribution mismatch between synthetic training data and real workloads.
 - The current anomaly detector identifies abnormal behavior rather than providing a validated forecast of future failures.
-- The Blast Radius Engine estimates potential dependency-based impact; observed live impact validation remains pending.
+- Blast radius validation covers three local experiments targeting Payment Service. Broader multi-service validation remains outstanding.
 - Fault injection currently targets the Payment Service.
 - Identical workload plans do not guarantee identical system responses.
 - Large workload executions may introduce memory and result-copying overhead.
 - The current live workload experiments do not establish statistical performance reproducibility.
+- The synthetic-trained Isolation Forest produced an 83.33% false-positive rate on eligible normal live windows.
+- Strict live telemetry eligibility remains limited by missing timeout series.
+- The rolling baseline requires 120 continuous historical windows.
+- Independent live training and calibration remain outstanding.
+- Automatic JWT renewal has automated test coverage but requires live verification.
+- Calibration history continuity must be verified by the caller.
+- Automatic crash recovery depends on the experiment supervisor remaining active.
 - Complete application containerization and the interactive React dashboard remain under development.
 
 These limitations are intentionally documented to distinguish validated functionality from planned capabilities.
@@ -1228,6 +1324,11 @@ Detailed experimental reports are available in the documentation directory.
 | --- | --- |
 | [Phase 5 — Payment HTTP 500 Experiment](docs/experiments/phase-5-payment-http500.md) | Controlled fault injection, recovery behavior and live anomaly observations |
 | [Phase 5 — Reproducible Workload Generation](docs/experiments/phase-5-seeded-workload.md) | Deterministic workloads, live execution results and reproducibility verification |
+
+| [Integrated Chaos Experiments](docs/experiments/phase-5-integrated-chaos-experiments.md) | Live latency, timeout and recovery experiments |
+| [Controlled Process Crash](docs/experiments/phase-5-process-crash.md) | Process termination, automatic restart and recovery |
+| [Live Blast Radius Evaluation](docs/experiments/phase-5-blast-radius-evaluation.md) | Predicted versus observed dependency impact |
+| [Extended Live Anomaly Evaluation](docs/experiments/phase-5-live-anomaly-evaluation.md) | Live detector comparison, JWT expiration and model limitations |
 
 Additional design documentation, benchmark methodology and experimental analysis are maintained under `docs/`.
 
