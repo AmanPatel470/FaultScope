@@ -168,28 +168,77 @@ def score_baseline(
     return output
 
 
-def fit_baselines(train_frames, calibration_frames, target_fpr=0.01):
+def fit_baselines(
+    train_frames,
+    calibration_frames,
+    target_fpr=0.01,
+    *,
+    history_frames=None,
+):
     detectors = {}
     thresholds = {}
 
     for service, train in train_frames.items():
         calibration = calibration_frames[service]
 
-        for frame in (train, calibration):
-            if "label" in frame and frame["label"].astype(bool).any():
-                raise ValueError("Fault labels in normal fitting data")
+        history = (
+            history_frames[service]
+            if history_frames is not None
+            else None
+        )
 
-        train_raw = raw_features(train.to_dict("records"))
-        calibration_raw = raw_features(calibration.to_dict("records"))
+        frames = [train, calibration]
+
+        if history is not None:
+            frames.append(history)
+
+        for frame in frames:
+            if "label" in frame and frame["label"].astype(bool).any():
+                raise ValueError(
+                    "Fault labels in normal fitting data"
+                )
+
+        train_raw = raw_features(
+            train.to_dict("records")
+        )
+
+        calibration_raw = raw_features(
+            calibration.to_dict("records")
+        )
 
         detector = RollingBaselineDetector(
-            window=120, floor_fraction=0.5
+            window=120,
+            floor_fraction=0.5,
         ).fit(train_raw)
 
-        scores = detector.score(calibration_raw)
+        if history is not None:
+            history_raw = raw_features(
+                history.to_dict("records")
+            )
+
+            if len(history_raw) < detector.window:
+                raise ValueError(
+                    "Insufficient calibration history"
+                )
+
+            combined = np.concatenate(
+                [
+                    history_raw[-detector.window:],
+                    calibration_raw,
+                ],
+                axis=0,
+            )
+
+            scores = detector.score(combined)[
+                detector.window:
+            ]
+
+        else:
+            scores = detector.score(calibration_raw)
 
         thresholds[service] = calibrate_threshold(
-            scores, target_fpr
+            scores,
+            target_fpr,
         )
 
         detectors[service] = detector

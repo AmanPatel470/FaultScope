@@ -140,3 +140,81 @@ def test_mismatched_labels_rejected():
             [row(1)],
             [{**row(1), "ground_truth": 1}],
         )
+
+
+def test_calibration_preserves_supplied_history():
+    import pandas as pd
+
+    from evaluation.live.detectors import fit_baselines
+
+    train = pd.DataFrame(
+        np.zeros((150, 5)),
+        columns=FEATURE_NAMES,
+    )
+
+    history = pd.DataFrame(
+        np.zeros((120, 5)),
+        columns=FEATURE_NAMES,
+    )
+
+    calibration = pd.DataFrame(
+        np.zeros((100, 5)),
+        columns=FEATURE_NAMES,
+    )
+
+    detectors, thresholds = fit_baselines(
+        {SERVICE: train},
+        {SERVICE: calibration},
+        history_frames={SERVICE: history},
+    )
+
+    assert SERVICE in detectors
+    assert thresholds[SERVICE] == 0.0
+
+
+def test_calibration_rejects_insufficient_history():
+    import pandas as pd
+
+    from evaluation.live.detectors import fit_baselines
+
+    train = pd.DataFrame(
+        np.zeros((150, 5)),
+        columns=FEATURE_NAMES,
+    )
+
+    history = train.iloc[:119]
+    calibration = train.iloc[:100]
+
+    with pytest.raises(
+        ValueError,
+        match="Insufficient calibration history",
+    ):
+        fit_baselines(
+            {SERVICE: train},
+            {SERVICE: calibration},
+            history_frames={SERVICE: history},
+        )
+
+
+def test_calibration_rejects_faults_in_history():
+    import pandas as pd
+
+    from evaluation.live.detectors import fit_baselines
+
+    train = pd.DataFrame(
+        np.zeros((150, 5)),
+        columns=FEATURE_NAMES,
+    )
+
+    history = train.iloc[:120].copy()
+    history["label"] = 1
+
+    with pytest.raises(
+        ValueError,
+        match="Fault labels",
+    ):
+        fit_baselines(
+            {SERVICE: train},
+            {SERVICE: train},
+            history_frames={SERVICE: history},
+        )
