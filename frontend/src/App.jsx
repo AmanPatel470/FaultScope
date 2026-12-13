@@ -1,4 +1,5 @@
 import { BrowserRouter, Routes, Route } from 'react-router-dom'
+
 import {
   QueryClient,
   QueryClientProvider,
@@ -9,6 +10,8 @@ import DashboardLayout from './components/layout/DashboardLayout'
 import Overview from './pages/Overview'
 import Services from './pages/Services'
 import Topology from './pages/Topology'
+import Telemetry from './pages/Telemetry'
+import Anomalies from './pages/Anomalies'
 import Placeholder from './pages/Placeholder'
 
 const queryClient = new QueryClient({
@@ -22,16 +25,6 @@ const queryClient = new QueryClient({
 })
 
 const pages = [
-  {
-    path: 'telemetry',
-    title: 'Telemetry',
-    description: 'Investigate request rates, latency and error metrics.',
-  },
-  {
-    path: 'anomalies',
-    title: 'Anomaly detection',
-    description: 'Inspect abnormal service behaviour and detector scores.',
-  },
   {
     path: 'blast-radius',
     title: 'Blast radius',
@@ -56,21 +49,15 @@ export default function App() {
         <Routes>
           <Route element={<DashboardLayout />}>
 
-            {/* Implemented pages */}
-
             <Route index element={<Overview />} />
 
-            <Route
-              path="services"
-              element={<Services />}
-            />
+            <Route path="services" element={<Services />} />
 
-            <Route
-              path="topology"
-              element={<Topology />}
-            />
+            <Route path="topology" element={<Topology />} />
 
-            {/* Upcoming pages */}
+            <Route path="telemetry" element={<Telemetry />} />
+
+            <Route path="anomalies" element={<Anomalies />} />
 
             {pages.map(({ path, title, description }) => (
               <Route
@@ -84,8 +71,6 @@ export default function App() {
                 }
               />
             ))}
-
-            {/* Fallback route */}
 
             <Route
               path="*"
