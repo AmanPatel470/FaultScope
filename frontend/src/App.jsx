@@ -1,4 +1,3 @@
-
 import {
   BrowserRouter,
   Routes,
@@ -19,6 +18,7 @@ import Telemetry from './pages/Telemetry'
 import Anomalies from './pages/Anomalies'
 import BlastRadius from './pages/BlastRadius'
 import Experiments from './pages/Experiments'
+import Incidents from './pages/Incidents'
 import Placeholder from './pages/Placeholder'
 
 const queryClient = new QueryClient({
@@ -41,10 +41,7 @@ export default function App() {
 
           <Route element={<DashboardLayout />}>
 
-            <Route
-              index
-              element={<Overview />}
-            />
+            <Route index element={<Overview />} />
 
             <Route
               path="services"
@@ -78,12 +75,7 @@ export default function App() {
 
             <Route
               path="incidents"
-              element={
-                <Placeholder
-                  title="Incidents"
-                  description="Investigate infrastructure disruptions."
-                />
-              }
+              element={<Incidents />}
             />
 
             <Route
