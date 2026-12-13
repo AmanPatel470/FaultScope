@@ -1,4 +1,9 @@
-import { BrowserRouter, Routes, Route } from 'react-router-dom'
+
+import {
+  BrowserRouter,
+  Routes,
+  Route,
+} from 'react-router-dom'
 
 import {
   QueryClient,
@@ -13,6 +18,7 @@ import Topology from './pages/Topology'
 import Telemetry from './pages/Telemetry'
 import Anomalies from './pages/Anomalies'
 import BlastRadius from './pages/BlastRadius'
+import Experiments from './pages/Experiments'
 import Placeholder from './pages/Placeholder'
 
 const queryClient = new QueryClient({
@@ -25,50 +31,60 @@ const queryClient = new QueryClient({
   },
 })
 
-const pages = [
-  {
-    path: 'experiments',
-    title: 'Chaos experiments',
-    description: 'Explore controlled failures and recovery evidence.',
-  },
-  {
-    path: 'incidents',
-    title: 'Incidents',
-    description: 'Investigate infrastructure disruptions.',
-  },
-]
-
 export default function App() {
   return (
     <QueryClientProvider client={queryClient}>
+
       <BrowserRouter>
+
         <Routes>
+
           <Route element={<DashboardLayout />}>
 
-            <Route index element={<Overview />} />
+            <Route
+              index
+              element={<Overview />}
+            />
 
-            <Route path="services" element={<Services />} />
+            <Route
+              path="services"
+              element={<Services />}
+            />
 
-            <Route path="topology" element={<Topology />} />
+            <Route
+              path="topology"
+              element={<Topology />}
+            />
 
-            <Route path="telemetry" element={<Telemetry />} />
+            <Route
+              path="telemetry"
+              element={<Telemetry />}
+            />
 
-            <Route path="anomalies" element={<Anomalies />} />
+            <Route
+              path="anomalies"
+              element={<Anomalies />}
+            />
 
-            <Route path="blast-radius" element={<BlastRadius />} />
+            <Route
+              path="blast-radius"
+              element={<BlastRadius />}
+            />
 
-            {pages.map(({ path, title, description }) => (
-              <Route
-                key={path}
-                path={path}
-                element={
-                  <Placeholder
-                    title={title}
-                    description={description}
-                  />
-                }
-              />
-            ))}
+            <Route
+              path="experiments"
+              element={<Experiments />}
+            />
+
+            <Route
+              path="incidents"
+              element={
+                <Placeholder
+                  title="Incidents"
+                  description="Investigate infrastructure disruptions."
+                />
+              }
+            />
 
             <Route
               path="*"
@@ -81,8 +97,11 @@ export default function App() {
             />
 
           </Route>
+
         </Routes>
+
       </BrowserRouter>
+
     </QueryClientProvider>
   )
 }
