@@ -1,54 +1,93 @@
-﻿import { Menu, ChevronRight, GitFork } from 'lucide-react'
+﻿
+import {
+  Menu,
+  GitFork,
+  Terminal,
+} from 'lucide-react'
+
 import { useLocation } from 'react-router-dom'
 import { navigation } from '../../constants/navigation'
 
-export default function Header({ onMenuClick }) {
+export default function Header({
+  onMenuClick,
+  menuOpen = false,
+}) {
   const { pathname } = useLocation()
 
-  const currentPage = navigation
-    .flatMap((group) => group.items)
-    .find((item) => item.path === pathname)
+  const currentGroup = navigation.find((group) =>
+    group.items.some((item) => item.path === pathname)
+  )
+
+  const currentPage = currentGroup?.items.find(
+    (item) => item.path === pathname
+  )
 
   return (
-    <header className="sticky top-0 z-30 flex h-[60px] items-center justify-between border-b border-outline bg-canvas/95 px-4 backdrop-blur-md sm:px-6">
-      <div className="flex items-center gap-3">
+    <header
+      className="
+        sticky top-0 z-30 flex min-h-[60px]
+        items-center justify-between gap-3
+        border-b border-outline bg-canvas
+        px-4 sm:px-6
+      "
+    >
+      {/* Navigation breadcrumb */}
+      <div className="flex min-w-0 items-center gap-3">
         <button
           onClick={onMenuClick}
           aria-label="Open navigation"
-          className="text-secondary lg:hidden"
+          aria-controls="main-sidebar"
+          aria-expanded={menuOpen}
+          className="shrink-0 p-2 text-secondary hover:text-primary lg:hidden"
         >
           <Menu size={21} />
         </button>
 
-        <div className="flex items-center gap-2 text-[12px]">
-          <span className="hidden text-muted sm:inline">
-            Workspace
+        <Terminal
+          size={15}
+          className="hidden shrink-0 text-brand sm:block"
+          aria-hidden="true"
+        />
+
+        <div className="flex min-w-0 items-center gap-3 font-mono text-[12px]">
+          <span className="hidden uppercase text-muted sm:inline">
+            {currentGroup?.label ?? 'Workspace'}
           </span>
 
-          <ChevronRight
-            size={13}
-            className="hidden text-muted sm:block"
-          />
+          <span className="hidden text-muted sm:inline">
+            /
+          </span>
 
-          <span className="font-medium text-primary">
+          <span className="truncate uppercase text-primary">
             {currentPage?.label ?? 'Not found'}
           </span>
         </div>
       </div>
 
-      <div className="flex items-center gap-4">
-        <span className="hidden rounded border border-outline px-2 py-1 font-mono text-[10px] text-muted sm:inline">
-          LOCAL
+      {/* Environment and repository */}
+      <div className="flex shrink-0 items-center gap-4">
+        <span className="hidden font-mono text-[11px] tracking-wider text-muted sm:inline">
+          [ LOCAL ]
         </span>
+
+        <span
+          aria-hidden="true"
+          className="hidden h-5 w-px bg-outline sm:block"
+        />
 
         <a
           href="https://github.com/AmanPatel470/FaultScope"
           target="_blank"
           rel="noopener noreferrer"
           aria-label="FaultScope GitHub repository"
-          className="text-muted transition-colors hover:text-primary"
+          title="View source code"
+          className="flex items-center gap-2 p-2 text-secondary hover:text-brand"
         >
-          <GitFork size={18} />
+          <GitFork size={17} />
+
+          <span className="hidden text-[11px] lg:inline">
+            SOURCE
+          </span>
         </a>
       </div>
     </header>
