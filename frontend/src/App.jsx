@@ -12,6 +12,7 @@ import Services from './pages/Services'
 import Topology from './pages/Topology'
 import Telemetry from './pages/Telemetry'
 import Anomalies from './pages/Anomalies'
+import BlastRadius from './pages/BlastRadius'
 import Placeholder from './pages/Placeholder'
 
 const queryClient = new QueryClient({
@@ -25,11 +26,6 @@ const queryClient = new QueryClient({
 })
 
 const pages = [
-  {
-    path: 'blast-radius',
-    title: 'Blast radius',
-    description: 'Analyse the potential impact of service failures.',
-  },
   {
     path: 'experiments',
     title: 'Chaos experiments',
@@ -58,6 +54,8 @@ export default function App() {
             <Route path="telemetry" element={<Telemetry />} />
 
             <Route path="anomalies" element={<Anomalies />} />
+
+            <Route path="blast-radius" element={<BlastRadius />} />
 
             {pages.map(({ path, title, description }) => (
               <Route
