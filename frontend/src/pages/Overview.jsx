@@ -1,18 +1,21 @@
+
 import {
   Activity,
   Layers3,
   Timer,
   Radar,
-  Network,
   ArrowUpRight,
-  Radio,
-  CircleAlert,
 } from 'lucide-react'
 
 import { Link } from 'react-router-dom'
 
 import MetricCard from '../components/dashboard/MetricCard'
 import ServiceTable from '../components/dashboard/ServiceTable'
+import SystemStatus from '../components/dashboard/SystemStatus'
+import ThroughputChart from '../components/dashboard/ThroughputChart'
+import TopologyPreview from '../components/dashboard/TopologyPreview'
+import AnomalyFeed from '../components/dashboard/AnomalyFeed'
+
 import useServiceHealth from '../hooks/useServiceHealth'
 import { SERVICES } from '../constants/services'
 
@@ -35,87 +38,49 @@ export default function Overview() {
   const stale = isError && Boolean(data)
   const current = Boolean(data) && !isError
 
-  const connectionLabel = isPending
-    ? 'Connecting'
-    : isError
-      ? 'Disconnected'
-      : data?.partial
-        ? 'Partial connection'
-        : data?.unhealthy > 0
-          ? 'Degraded infrastructure'
-          : data?.unknown > 0
-            ? 'Health partially verified'
-            : 'All systems operational'
-
-  const connectionColor = isPending
-    ? 'text-muted'
-    : isError
-      ? 'text-critical'
-      : data?.partial || data?.unhealthy > 0 || data?.unknown > 0
-        ? 'text-warning'
-        : 'text-healthy'
-
   return (
-    <div className="space-y-6">
+    <div className="min-w-0 space-y-4">
 
-      {/* Page heading */}
-      <section className="flex flex-wrap items-end justify-between gap-4">
-        <div>
-          <p className="mb-2 font-mono text-[10px] uppercase tracking-[0.18em] text-brand">
-            Operations / 01
-          </p>
+      {/* PAGE HEADER */}
 
-          <h1 className="page-title">System overview</h1>
+      <section>
+        <p className="brand-label mb-2">
+          Operations / 01
+        </p>
 
-          <p className="mt-2 text-[13px] text-secondary">
-            Monitor infrastructure health, detect anomalies
-            and investigate service failures.
-          </p>
-        </div>
+        <h1 className="page-title">
+          System overview
+        </h1>
 
-        <div
-          role="status"
-          className="flex items-center gap-2 rounded-md border border-outline bg-surface px-3 py-2"
-        >
-          <Radio size={14} className={connectionColor} />
-
-          <span className={`text-[11px] ${connectionColor}`}>
-            {connectionLabel}
-          </span>
-        </div>
+        <p className="mt-2 text-[13px] leading-relaxed text-secondary">
+          Monitor infrastructure health, detect anomalies
+          and investigate service failures.
+        </p>
       </section>
 
-      {/* Connection warning */}
-      {isError && (
-        <div
-          role="alert"
-          className="flex items-center gap-3 rounded-panel border border-warning/25 bg-warning/5 p-4 text-[12px] text-warning"
-        >
-          <CircleAlert size={17} className="shrink-0" />
+      {/* SYSTEM STATUS */}
 
-          Gateway connection unavailable.
-          {stale
-            ? ' Showing last known service observations.'
-            : ' Service health cannot be verified.'}
-        </div>
-      )}
+      <SystemStatus
+        data={data}
+        isPending={isPending}
+        isError={isError}
+        dataUpdatedAt={dataUpdatedAt}
+      />
 
-      {/* Partial response warning */}
-      {current && data.partial && (
-        <div
-          role="status"
-          className="rounded-panel border border-warning/25 bg-warning/5 p-4 text-[12px] text-warning"
-        >
-          Some service health information could not be retrieved.
-        </div>
-      )}
+      {/* KEY PERFORMANCE INDICATORS */}
 
-      {/* Metrics */}
-      <section className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-4">
+      <section
+        aria-label="Infrastructure metrics"
+        className="grid min-w-0 grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-4"
+      >
 
         <MetricCard
           label="Operational services"
-          value={current ? `${data.healthy}/${data.total}` : '—'}
+          value={
+            current
+              ? `${data.healthy}/${data.total}`
+              : '—'
+          }
           description={
             current
               ? `${data.unhealthy} unavailable · ${data.unknown} unknown`
@@ -136,7 +101,7 @@ export default function Overview() {
           label="P95 latency"
           value="—"
           unit="ms"
-          description="30-second observation window"
+          description="Awaiting latency observations"
           icon={Timer}
         />
 
@@ -146,136 +111,94 @@ export default function Overview() {
           description="Awaiting detector connection"
           icon={Radar}
         />
+
       </section>
 
-      {/* Monitoring panels */}
-      <section className="grid gap-4 xl:grid-cols-[1.5fr_1fr]">
+      {/* TELEMETRY AND TOPOLOGY */}
 
-        <article className="panel overflow-hidden">
-          <div className="flex items-center justify-between border-b border-outline p-5">
-            <div>
-              <h2 className="section-title">
-                Request throughput
-              </h2>
-
-              <p className="mt-1 text-[11px] text-muted">
-                Service request activity
-              </p>
-            </div>
-
-            <Activity size={17} className="text-muted" />
-          </div>
-
-          <div className="relative flex min-h-[280px] items-center justify-center">
-            <div className="dot-grid absolute inset-0 opacity-35" />
-
-            <div className="relative text-center">
-              <Activity
-                size={26}
-                strokeWidth={1.2}
-                className="mx-auto mb-3 text-muted"
-              />
-
-              <p className="text-[13px] text-secondary">
-                No telemetry connected
-              </p>
-
-              <p className="mt-1 text-[11px] text-muted">
-                Live metrics will appear here
-              </p>
-            </div>
-          </div>
-        </article>
-
-        <article className="panel overflow-hidden">
-          <div className="flex items-center justify-between border-b border-outline p-5">
-            <div>
-              <h2 className="section-title">
-                Service topology
-              </h2>
-
-              <p className="mt-1 text-[11px] text-muted">
-                Dependency intelligence
-              </p>
-            </div>
-
-            <Link
-              to="/topology"
-              aria-label="Open topology"
-              className="text-muted hover:text-brand"
-            >
-              <ArrowUpRight size={17} />
-            </Link>
-          </div>
-
-          <div className="dot-grid flex min-h-[280px] flex-col items-center justify-center gap-3 p-5">
-            <Network
-              size={40}
-              strokeWidth={1}
-              className="text-brand"
-            />
-
-            <p className="text-[13px] text-secondary">
-              Dependency graph
-            </p>
-
-            <p className="text-center text-[11px] text-muted">
-              Interactive topology will be connected to
-              the Blast Radius Engine.
-            </p>
-          </div>
-        </article>
+      <section
+        aria-label="Infrastructure monitoring"
+        className="grid min-w-0 gap-4 xl:grid-cols-[1.5fr_1fr]"
+      >
+        <ThroughputChart />
+        <TopologyPreview />
       </section>
 
-      {/* Live service registry */}
+      {/* SERVICE REGISTRY */}
+
       <section className="panel overflow-hidden">
-        <div className="flex items-center justify-between border-b border-outline p-5">
+
+        <div className="flex flex-wrap items-center justify-between gap-3 p-5">
+
           <div>
             <h2 className="section-title">
               Service registry
             </h2>
 
-            <p className="mt-1 text-[11px] text-muted">
+            <p className="mt-1 text-[12px] text-muted">
               Automatic health checks every five seconds
             </p>
           </div>
 
           <Link
             to="/services"
-            className="flex items-center gap-1 text-[12px] text-brand"
+            className="inline-flex items-center gap-2 border border-outline px-3 py-2 text-[12px] text-secondary hover:border-brand hover:text-brand"
           >
             View services
             <ArrowUpRight size={14} />
           </Link>
+
         </div>
+
+        {stale && (
+          <p
+            role="status"
+            className="px-5 pb-3 text-[12px] text-warning"
+          >
+            Connection lost. Showing last known observations.
+          </p>
+        )}
 
         <ServiceTable
           services={services}
           stale={stale}
         />
 
-        <div className="flex flex-wrap justify-between gap-2 border-t border-outline px-5 py-3 font-mono text-[10px] text-muted">
-          <span>{SERVICES.length} configured services</span>
+        <div className="flex flex-wrap justify-between gap-3 border-t border-outline px-5 py-4 font-mono text-[11px] text-muted">
 
           <span>
-            Last successful fetch:{' '}
+            {SERVICES.length} configured services
+          </span>
+
+          <span>
+            Last observation:{' '}
             {dataUpdatedAt
               ? new Date(dataUpdatedAt).toLocaleTimeString()
-              : '—'}
+              : 'Not available'}
           </span>
+
         </div>
+
       </section>
 
-      {/* Footer */}
-      <footer className="flex flex-wrap justify-between gap-2 border-t border-outline pt-4 font-mono text-[10px] text-muted">
+      {/* ANOMALY ACTIVITY */}
+
+      <AnomalyFeed />
+
+      {/* FOOTER */}
+
+      <footer className="flex flex-wrap justify-between gap-3 border-t border-outline py-4 font-mono text-[11px] text-muted">
+
         <span>
-          FAULTSCOPE — INFRASTRUCTURE INTELLIGENCE
+          FAULTSCOPE / INFRASTRUCTURE INTELLIGENCE
         </span>
 
-        <span className={connectionColor}>
-          {connectionLabel.toUpperCase()}
+        <span>
+          DETECT / ANALYZE / CONTAIN
         </span>
+
       </footer>
+
     </div>
   )
 }

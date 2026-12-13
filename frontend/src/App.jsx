@@ -5,9 +5,11 @@ import {
 } from '@tanstack/react-query'
 
 import DashboardLayout from './components/layout/DashboardLayout'
+
 import Overview from './pages/Overview'
-import Placeholder from './pages/Placeholder'
 import Services from './pages/Services'
+import Topology from './pages/Topology'
+import Placeholder from './pages/Placeholder'
 
 const queryClient = new QueryClient({
   defaultOptions: {
@@ -20,11 +22,6 @@ const queryClient = new QueryClient({
 })
 
 const pages = [
-  {
-    path: 'topology',
-    title: 'Service topology',
-    description: 'Explore infrastructure dependencies and relationships.',
-  },
   {
     path: 'telemetry',
     title: 'Telemetry',
@@ -58,8 +55,22 @@ export default function App() {
       <BrowserRouter>
         <Routes>
           <Route element={<DashboardLayout />}>
+
+            {/* Implemented pages */}
+
             <Route index element={<Overview />} />
-            <Route path="services" element={<Services />} />
+
+            <Route
+              path="services"
+              element={<Services />}
+            />
+
+            <Route
+              path="topology"
+              element={<Topology />}
+            />
+
+            {/* Upcoming pages */}
 
             {pages.map(({ path, title, description }) => (
               <Route
@@ -74,6 +85,8 @@ export default function App() {
               />
             ))}
 
+            {/* Fallback route */}
+
             <Route
               path="*"
               element={
@@ -83,6 +96,7 @@ export default function App() {
                 />
               }
             />
+
           </Route>
         </Routes>
       </BrowserRouter>

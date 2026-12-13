@@ -336,3 +336,82 @@ aside nav a:focus-visible {
 header a:hover {
   color: var(--color-brand);
 }
+
+/* Dashboard density and readability */
+
+@theme {
+  --color-muted: #A3AAB6;
+  --color-secondary: #C2C8D1;
+}
+
+.metric-value {
+  font-size: clamp(30px, 3vw, 40px);
+  line-height: 1.15;
+}
+
+.technical-label {
+  letter-spacing: 0.06em;
+}
+
+.section-title {
+  line-height: 1.4;
+}
+
+@media (max-width: 640px) {
+  .metric-value {
+    font-size: 30px;
+  }
+}
+
+/* Phase 6.7 — Service topology */
+
+.react-flow {
+  --xy-background-color-default: #111217;
+  --xy-controls-button-background-color-default: #191B22;
+  --xy-controls-button-background-color-hover-default: #20232B;
+  --xy-controls-button-color-default: #DFE5EB;
+  --xy-controls-button-color-hover-default: #EF233C;
+  --xy-controls-button-border-color-default: #30333D;
+  --xy-minimap-background-color-default: #191B22;
+  --xy-edge-stroke-default: #666D79;
+}
+
+.react-flow__controls {
+  border: 1px solid #30333D;
+  border-radius: 4px;
+  overflow: hidden;
+  box-shadow: none;
+}
+
+.react-flow__controls-button {
+  width: 32px;
+  height: 32px;
+}
+
+.react-flow__minimap {
+  border: 1px solid #30333D;
+  border-radius: 4px;
+}
+
+.react-flow__node:focus-visible {
+  outline: 2px solid #EF233C;
+  outline-offset: 4px;
+}
+
+.react-flow__attribution {
+  background: #191B22;
+}
+
+.react-flow__attribution a {
+  color: #A3AAB6;
+}
+
+.react-flow__handle {
+  pointer-events: none;
+}
+
+@media (max-width: 640px) {
+  .react-flow__minimap {
+    display: none;
+  }
+}
